@@ -1,0 +1,1342 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --paper:#FAF3E6; --paper2:#F3E8D2; --card:#FFFFFF; --ink:#4A3B33; --ink-soft:#9C8A7C;
+    --rose:#E8639F; --rose-light:#F4A6C9; --blush:#FCE4EF; --gold:#E8B84B;
+    --tape:rgba(248,224,150,.8); --doodle:#7FA8C9;
+    --line:#EADFC9; --shadow:0 6px 18px rgba(90,64,40,.12);
+    --hand:'Caveat',cursive;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--paper);color:var(--ink);font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased}
+  body{min-height:100vh;position:relative}
+  /* scrapbook paper: soft cream with faint dot grid */
+  body::before{content:"";position:fixed;inset:0;z-index:-2;background:
+    radial-gradient(70% 50% at 10% 0%, #FCEEDB 0%, transparent 55%),
+    radial-gradient(60% 45% at 100% 100%, #FBE7E0 0%, transparent 55%),
+    var(--paper)}
+  body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+    background-image:radial-gradient(rgba(122,90,60,.09) 1px, transparent 1.4px);
+    background-size:22px 22px}
+  .serif{font-family:'Cormorant Garamond',serif}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  input,textarea,select{font-family:inherit}
+  img{display:block;max-width:100%}
+  a{color:inherit}
+  ::selection{background:var(--blush)}
+
+  /* ---------- LOGIN ---------- */
+  #login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:
+    radial-gradient(120% 80% at 50% -10%, #FBE4EA 0%, transparent 60%)}
+  .letter{background:var(--card);border-radius:20px;box-shadow:var(--shadow);max-width:420px;width:100%;
+    padding:44px 34px 38px;text-align:center;position:relative;overflow:hidden;border:1px solid var(--line)}
+  .letter:before{content:"";position:absolute;inset:10px;border:1px solid var(--gold);border-radius:14px;opacity:.35;pointer-events:none}
+  .seal{width:66px;height:66px;border-radius:50%;margin:0 auto 18px;background:
+    radial-gradient(circle at 35% 30%, var(--rose-light), var(--rose));display:flex;align-items:center;
+    justify-content:center;color:#fff;font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:700;
+    box-shadow:0 6px 16px rgba(158,59,84,.4)}
+  .letter h1{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:34px;line-height:1.1;margin-bottom:4px}
+  .letter .sub{font-style:italic;color:var(--rose);font-family:'Cormorant Garamond',serif;font-size:19px;margin-bottom:26px}
+  .field{text-align:left;margin-bottom:16px}
+  .field label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:6px}
+  .field select,.field input{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:11px;
+    background:var(--paper);font-size:15px;color:var(--ink);outline:none;transition:border-color .2s}
+  .field select:focus,.field input:focus{border-color:var(--rose-light)}
+  .primary{width:100%;padding:14px;border-radius:11px;background:var(--rose);color:#fff;font-weight:600;
+    font-size:15px;letter-spacing:.02em;transition:transform .12s, background .2s;margin-top:6px}
+  .primary:hover{background:#8c2f47}
+  .primary:active{transform:scale(.98)}
+  .err{color:var(--rose);font-size:13px;min-height:18px;margin-top:12px;font-weight:500}
+  .hint{margin-top:18px;font-size:12px;color:var(--ink-soft)}
+
+  /* ---------- APP SHELL ---------- */
+  #app{display:none;min-height:100vh;padding-bottom:96px}
+  header.top{position:sticky;top:0;z-index:30;background:rgba(250,243,230,.88);backdrop-filter:blur(10px);
+    border-bottom:2px dashed var(--line);padding:12px 20px;display:flex;align-items:center;justify-content:space-between}
+  header.top .brand{font-family:var(--hand);font-size:27px;font-weight:700;color:var(--rose)}
+  header.top .who{font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:10px}
+  header.top .who button{color:var(--rose);font-weight:600;font-size:12px}
+  main{max-width:920px;margin:0 auto;padding:24px 18px}
+  .page-enter{animation:fade .4s ease both}
+  #view.page-enter>*{opacity:0;animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+  #view.page-enter>*:nth-child(1){animation-delay:.04s}
+  #view.page-enter>*:nth-child(2){animation-delay:.10s}
+  #view.page-enter>*:nth-child(3){animation-delay:.16s}
+  #view.page-enter>*:nth-child(4){animation-delay:.22s}
+  #view.page-enter>*:nth-child(5){animation-delay:.28s}
+  #view.page-enter>*:nth-child(n+6){animation-delay:.33s}
+  #view.page-enter>*:nth-child(n+10){animation:none;opacity:1;transform:none}
+  #view.page-enter>.monthbar{animation:none;opacity:1;transform:none}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+  /* nav */
+  nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;background:rgba(255,255,255,.94);
+    backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;justify-content:center;gap:2px;
+    padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  nav.tabs button{flex:1;max-width:120px;padding:8px 4px;border-radius:12px;display:flex;flex-direction:column;
+    align-items:center;gap:3px;color:var(--ink-soft);font-size:11px;font-weight:500;transition:color .2s,background .2s}
+  nav.tabs button .ic{font-size:19px;line-height:1}
+  nav.tabs button.active{color:var(--rose);background:var(--blush)}
+
+  /* headings */
+  .eyebrow{font-family:var(--hand);font-size:20px;letter-spacing:0;text-transform:none;color:var(--rose);font-weight:700;margin-bottom:2px}
+  .h-title{font-family:'Cormorant Garamond',serif;font-size:38px;font-weight:700;line-height:1.05;margin-bottom:8px}
+  .h-sub{font-family:var(--hand);color:var(--ink-soft);font-size:19px;margin-bottom:22px;max-width:60ch;line-height:1.35}
+
+  /* home */
+  .hero{text-align:center;padding:28px 0 30px;position:relative}
+  .hero .big{font-family:'Cormorant Garamond',serif;font-size:clamp(46px,12vw,80px);font-weight:700;line-height:.98;margin:8px 0}
+  .hero .big em{color:var(--rose);font-style:italic;position:relative;display:inline-block}
+  .hero .big em:after{content:"";position:absolute;left:-4%;right:-4%;bottom:2px;height:.22em;z-index:-1;
+    background:var(--tape);transform:rotate(-1.5deg);border-radius:3px}
+  .hero .eyebrow{font-family:var(--hand);font-size:22px;text-transform:none;letter-spacing:0;color:var(--ink-soft);font-weight:600}
+  .hero:before{content:"♡";position:absolute;top:6px;left:12%;font-size:22px;color:var(--rose-light);transform:rotate(-14deg)}
+  .hero:after{content:"✦";position:absolute;top:26px;right:12%;font-size:18px;color:var(--doodle);transform:rotate(12deg)}
+  .stats{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:24px}
+  .stat{background:var(--card);border:2px dashed var(--rose-light);border-radius:16px;padding:14px 22px;min-width:106px;
+    box-shadow:var(--shadow)}
+  .stat:nth-child(1){transform:rotate(-2deg)}
+  .stat:nth-child(2){transform:rotate(1.4deg)}
+  .stat:nth-child(3){transform:rotate(-1deg)}
+  .stat .n{font-family:var(--hand);font-size:42px;font-weight:700;line-height:1;color:var(--rose)}
+  .stat .l{font-family:var(--hand);font-size:17px;color:var(--ink-soft);margin-top:2px;text-transform:none;letter-spacing:0}
+  .feature{margin:38px auto 0;background:var(--card);border-radius:6px;overflow:visible;box-shadow:var(--shadow);
+    max-width:560px;padding:12px 12px 16px;transform:rotate(-1.2deg);position:relative;border:1px solid var(--line)}
+  .feature:before,.feature:after{content:"";position:absolute;width:92px;height:26px;background:var(--tape);
+    opacity:.9;box-shadow:0 1px 3px rgba(90,64,40,.15);z-index:2}
+  .feature:before{top:-12px;left:-24px;transform:rotate(-38deg)}
+  .feature:after{top:-12px;right:-24px;transform:rotate(38deg)}
+  .feature img{width:100%;height:min(48vh,360px);object-fit:cover;border-radius:3px;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+  .feature:hover img{transform:scale(1.02)}
+  .feature .cap{padding:12px 6px 0;text-align:center}
+  .feature .cap .t{font-family:var(--hand);font-size:26px;font-weight:600;color:var(--ink)}
+  .feature .cap .d{font-family:var(--hand);color:var(--ink-soft);font-size:18px;margin-top:0}
+
+  /* grids */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px 14px}
+  .tile{position:relative;background:var(--card);padding:7px 7px 22px;cursor:pointer;border-radius:3px;
+    box-shadow:var(--shadow);transition:transform .25s cubic-bezier(.2,.7,.2,1);border:1px solid var(--line)}
+  .tile:nth-child(4n+1){transform:rotate(-2.2deg)}
+  .tile:nth-child(4n+2){transform:rotate(1.6deg)}
+  .tile:nth-child(4n+3){transform:rotate(-1deg)}
+  .tile:nth-child(4n+4){transform:rotate(2.4deg)}
+  .tile:hover{transform:rotate(0) scale(1.05);z-index:3}
+  .tile:active{transform:scale(.97)}
+  .tile img{width:100%;aspect-ratio:1;height:auto;object-fit:cover;border-radius:2px;
+    transition:opacity .5s ease}
+  .tile .badge{position:absolute;bottom:2px;left:0;right:0;top:auto;background:none;color:var(--rose);
+    font-size:15px;font-family:var(--hand);font-weight:700;padding:0;text-align:center;letter-spacing:0}
+  .tile .cc{position:absolute;bottom:8px;right:8px;background:rgba(74,59,51,.72);color:#fff;font-size:11px;
+    padding:2px 8px;border-radius:20px;display:flex;align-items:center;gap:4px}
+
+  /* people cards — colored paper mats with paperclips */
+  .people-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:22px 16px;margin-bottom:30px}
+  .pcard{padding:10px 10px 6px;position:relative;border-radius:4px;
+    box-shadow:var(--shadow);cursor:pointer;transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+  .pcard.c-her{background:#FBDDE3}
+  .pcard.c-both{background:#FAD3E2}
+  .pcard.c-him{background:#D9E6F2}
+  .pcard.c-friends{background:#FBEFC9}
+  .pcard.c-favs{background:#F3E3F6}
+  .pcard:nth-child(odd){transform:rotate(-1.8deg)}
+  .pcard:nth-child(even){transform:rotate(1.6deg)}
+  .pcard:hover{transform:rotate(0) scale(1.04);z-index:3}
+  /* paperclip */
+  .pcard:before{content:"";position:absolute;top:-14px;left:18px;width:14px;height:30px;z-index:3;
+    border:3px solid #9aa3ad;border-radius:8px 8px 5px 5px;border-bottom:none;
+    box-shadow:inset 0 -6px 0 -3px #b7bfc8}
+  .pcard img{width:100%;aspect-ratio:1/1.05;object-fit:cover;border-radius:2px;transition:opacity .5s ease;
+    border:5px solid #fff;box-shadow:0 1px 4px rgba(90,64,40,.15)}
+  .pcard .lab{position:static;padding:7px 4px 4px;color:var(--ink);background:none;
+    font-family:var(--hand);font-size:23px;font-weight:700;text-align:center;line-height:1.05}
+  .pcard .lab div{font-family:var(--hand)!important;font-size:15px!important;color:rgba(74,59,51,.55)}
+  .pcard.empty{display:flex;align-items:center;justify-content:center;color:var(--ink-soft);font-size:13px;text-align:center;padding:24px 12px;
+    border:2px dashed var(--line);background:transparent;box-shadow:none;min-height:160px}
+  .cover-edit{position:absolute;top:8px;right:8px;z-index:3;width:30px;height:30px;border-radius:50%;
+    background:rgba(255,255,255,.9);color:var(--rose);font-size:14px;display:flex;align-items:center;
+    justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.15);transition:transform .15s,background .2s}
+  .cover-edit:hover{background:#fff;transform:scale(1.1)}
+  .cover-modal{position:fixed;inset:0;z-index:70;background:rgba(75,58,65,.55);backdrop-filter:blur(4px);
+    display:none;align-items:flex-end;justify-content:center}
+  .cover-modal.show{display:flex;animation:fade .25s ease both}
+  .cover-sheet{background:var(--paper);width:100%;max-width:640px;max-height:82vh;border-radius:24px 24px 0 0;
+    display:flex;flex-direction:column;box-shadow:0 -10px 40px rgba(0,0,0,.25);animation:sheetup .3s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes sheetup{from{transform:translateY(30px)}to{transform:none}}
+  .cover-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+  .cover-title{font-size:20px;font-weight:600;color:var(--ink)}
+  .cover-close{font-size:26px;color:var(--ink-soft);line-height:1}
+  .cover-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;padding:16px 18px 26px;overflow-y:auto}
+  .covopt{aspect-ratio:1;border-radius:12px;overflow:hidden;cursor:pointer;position:relative;box-shadow:var(--shadow);transition:transform .15s}
+  .covopt:hover{transform:translateY(-2px)}
+  .covopt img{width:100%;height:100%;object-fit:cover}
+  .covopt.sel{outline:3px solid var(--rose);outline-offset:-3px}
+  .covopt.sel:after{content:"✓";position:absolute;top:4px;right:6px;color:#fff;font-weight:700;
+    text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  @media(max-width:560px){.people-row{grid-template-columns:repeat(2,1fr);gap:18px 12px}
+    .pcard .lab{font-size:20px}}
+
+  /* place cards — soft postcards */
+  .place{background:#FFFEFA;border:1px solid var(--line);border-radius:8px;margin:20px 0;
+    box-shadow:0 3px 12px rgba(90,64,40,.09);padding:14px;position:relative}
+  .place:after{content:"";position:absolute;inset:6px;border:1.5px dashed rgba(232,99,159,.22);
+    border-radius:5px;pointer-events:none}
+  .place .ph{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .place .ph img{width:100%;aspect-ratio:1;object-fit:cover;cursor:pointer;border-radius:4px}
+  .place .meta{padding:12px 4px 2px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+  .place .meta .t{font-family:var(--hand);font-size:27px;font-weight:700;line-height:1.05}
+  .place .meta .t:before{content:"greetings from";display:block;font-size:14px;color:var(--ink-soft);font-weight:600;letter-spacing:.02em}
+  .place .meta .c{font-family:var(--hand);font-size:16px;color:var(--ink-soft);white-space:nowrap}
+
+  /* timeline */
+  .monthbar{position:sticky;top:56px;z-index:20;display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;
+    padding:10px 12px;margin:0 0 20px;border-radius:8px;
+    background:var(--paper);
+    -webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .monthbar::-webkit-scrollbar{display:none}
+  @media(min-width:640px){.monthbar{flex-wrap:wrap;overflow:visible}}
+  .monthchip{flex:0 0 auto;padding:6px 16px;border:none;border-radius:2px;
+    background:var(--tape);color:var(--ink);font-family:var(--hand);font-size:17px;font-weight:700;
+    box-shadow:0 1px 3px rgba(90,64,40,.18);transition:all .15s;white-space:nowrap;cursor:pointer}
+  .monthchip:nth-child(odd){transform:rotate(-1.6deg)}
+  .monthchip:nth-child(even){transform:rotate(1.4deg);background:rgba(244,166,201,.5)}
+  .monthchip:hover{transform:rotate(0) scale(1.06);background:var(--rose);color:#fff}
+  .monthchip:active{transform:scale(.96)}
+  .month-anchor{height:0;scroll-margin-top:120px}
+  .thread{position:relative;padding-left:28px}
+  .thread:before{content:"";position:absolute;left:8px;top:8px;bottom:8px;width:2.5px;border-radius:2px;
+    background:linear-gradient(var(--rose-light),var(--rose),var(--rose-light))}
+  .day{position:relative;margin-bottom:34px}
+  .day:before{content:"";position:absolute;left:-25px;top:7px;width:12px;height:12px;border-radius:50%;
+    background:var(--rose);border:3px solid var(--paper);box-shadow:0 0 0 2px var(--rose-light)}
+  .day .date{font-family:var(--hand);font-size:28px;font-weight:700;color:var(--rose);line-height:1.1}
+  .day .place-lab{font-family:var(--hand);font-size:18px;color:var(--ink-soft);margin-bottom:8px}
+  .day .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));grid-auto-flow:dense;
+    gap:14px 10px;padding-top:8px}
+  .day .row .tile:first-child{grid-column:span 2;grid-row:span 2;display:flex;flex-direction:column}
+  .day .row .tile:first-child img{aspect-ratio:auto;flex:1;min-height:0;object-fit:cover}
+  @media(min-width:640px){.day .row{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}}
+
+  /* upload / review */
+  .drop{border:2px dashed var(--rose-light);border-radius:18px;padding:40px 20px;text-align:center;
+    background:var(--card);transition:background .2s,border-color .2s;cursor:pointer}
+  .drop.over{background:var(--blush);border-color:var(--rose)}
+  .drop .ic{font-size:40px}
+  .drop .t{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:600;margin-top:8px}
+  .drop .d{color:var(--ink-soft);font-size:13px;margin-top:4px}
+  .prog{margin-top:18px;font-size:13px;color:var(--ink-soft)}
+  .bar{height:8px;background:var(--line);border-radius:20px;overflow:hidden;margin-top:8px}
+  .bar span{display:block;height:100%;background:var(--rose);width:0;transition:width .25s}
+
+  .rev{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:10px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .rev img{width:76px;height:76px;object-fit:cover;border-radius:10px;flex-shrink:0;cursor:pointer}
+  .rev .ctrl{flex:1;display:flex;flex-direction:column;gap:7px;min-width:0}
+  .rev .ctrl .line{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .rev .ctrl small{color:var(--ink-soft);font-size:11px}
+  .chip{padding:6px 11px;border-radius:20px;font-size:12px;font-weight:500;border:1px solid var(--line);
+    background:var(--paper);color:var(--ink-soft);transition:all .15s}
+  .chip.on{background:var(--rose);color:#fff;border-color:var(--rose)}
+  .rev select,.rev input{padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper);font-size:12px;color:var(--ink)}
+  .rev input[type=text],.rev input:not([type]){flex:1;min-width:120px}
+  .rev input.datefix{flex:0 0 auto;min-width:0;color:var(--ink-soft)}
+  .del{color:var(--rose-light);font-size:12px;font-weight:600;padding:6px 8px}
+
+  /* review toolbar + bulk select */
+  .rev-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .toolbtn{padding:9px 14px;border-radius:11px;border:1px solid var(--line);background:var(--card);
+    font-size:13px;font-weight:600;color:var(--rose);box-shadow:var(--shadow);transition:all .15s}
+  .toolbtn:hover{background:var(--blush)}
+  .toolbtn.active{background:var(--rose);color:#fff;border-color:var(--rose)}
+  .toolsel{padding:9px 12px;border-radius:11px;border:1px solid var(--line);background:var(--card);
+    font-size:13px;font-weight:600;color:var(--ink);box-shadow:var(--shadow);cursor:pointer}
+  .revsearch{padding:9px 12px;border-radius:11px;border:1px solid var(--line);background:var(--card);
+    font-size:13px;color:var(--ink);box-shadow:var(--shadow);flex:1;min-width:150px;outline:none}
+  .revsearch:focus{border-color:var(--rose-light)}
+  .rev-check{width:22px;height:22px;flex-shrink:0;accent-color:var(--rose);cursor:pointer;display:none}
+  .selecting .rev-check{display:block}
+  .selecting .rev img{width:60px;height:60px}
+  .rev.picked{outline:2px solid var(--rose);outline-offset:-2px}
+  .bulkbar{position:sticky;top:60px;z-index:20;background:rgba(255,255,255,.97);backdrop-filter:blur(8px);
+    border:1px solid var(--rose-light);border-radius:14px;padding:12px 14px;margin-bottom:14px;
+    box-shadow:var(--shadow);display:none}
+  .bulkbar.show{display:block}
+  .bulkbar .row1{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .bulkbar .row1 .cnt{font-size:13px;font-weight:600;color:var(--ink)}
+  .bulkbar .row1 .selall{font-size:12px;color:var(--rose);font-weight:600}
+  .bulkbar .line{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  .bulkbar input{padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper);font-size:13px;flex:1;min-width:130px}
+  .bulkbar .applyp{padding:8px 14px;border-radius:9px;background:var(--rose);color:#fff;font-weight:600;font-size:13px}
+
+  /* empty */
+  .empty-state{text-align:center;padding:50px 20px;color:var(--ink-soft)}
+  .empty-state .ic{font-size:44px}
+  .empty-state .t{font-family:'Cormorant Garamond',serif;font-size:26px;color:var(--ink);margin-top:8px}
+  .empty-state .d{font-size:14px;margin-top:6px}
+  .ghost{margin-top:16px;display:inline-block;padding:11px 20px;border-radius:11px;background:var(--rose);color:#fff;font-weight:600;font-size:14px}
+
+  /* lightbox */
+  #lb{position:fixed;inset:0;z-index:60;background:rgba(35,22,26,.9);display:none;flex-direction:column;
+    align-items:center;justify-content:center;padding:16px}
+  #lb.show{display:flex;animation:fade .25s ease both}
+  #lb .frame{max-width:640px;width:100%;max-height:100%;display:flex;flex-direction:column;background:var(--paper);
+    border-radius:18px;overflow:hidden}
+  #lb .imgwrap{position:relative;background:#000}
+  #lb .imgwrap img{width:100%;max-height:56vh;object-fit:contain;margin:0 auto;transition:opacity .2s}
+  #lb .nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;
+    background:rgba(255,255,255,.85);color:var(--ink);font-size:20px;display:flex;align-items:center;justify-content:center}
+  #lb .nav.prev{left:10px}#lb .nav.next{right:10px}
+  #lb .info{padding:14px 18px;overflow-y:auto;max-height:38vh}
+  #lb .info .meta{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+  #lb .info .meta .dt{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:600}
+  #lb .info .meta .pl{font-size:12px;color:var(--ink-soft)}
+  #lb .fav{font-size:22px;color:var(--rose-light)}
+  .cmt{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+  .cmt .one{margin-bottom:10px}
+  .cmt .one .a{font-family:var(--hand);font-weight:700;font-size:19px;color:var(--rose)}
+  .cmt .one .a.her{color:#D4788C}
+  .cmt .one .tx{font-size:14px;line-height:1.4}
+  .cmt .one .ti{font-size:10px;color:var(--ink-soft);margin-top:1px}
+  .cmt .add{display:flex;gap:8px;margin-top:8px}
+  .cmt .add input{flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px}
+  .cmt .add button{padding:0 16px;border-radius:10px;background:var(--rose);color:#fff;font-weight:600;font-size:13px}
+  #lb .close{position:absolute;top:14px;right:16px;color:#fff;font-size:26px;z-index:5}
+  .none-yet{font-size:13px;color:var(--ink-soft);font-style:italic;padding:4px 0}
+
+  .toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);
+    color:#fff;padding:11px 20px;border-radius:30px;font-size:13px;opacity:0;transition:all .3s;z-index:80;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  /* image fade-in for smoothness */
+  .tile img,.pcard img,.place .ph img,.feature img{opacity:0;transition:opacity .5s ease}
+  .tile img.loaded,.pcard img.loaded,.place .ph img.loaded,.feature img.loaded{opacity:1}
+
+  /* loading splash */
+  .loading{text-align:center;padding:70px 20px;color:var(--ink-soft)}
+  .loading .spin{width:34px;height:34px;margin:0 auto 14px;border:3px solid var(--blush);
+    border-top-color:var(--rose);border-radius:50%;animation:spin 1s linear infinite}
+  .loading .t{font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--ink)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- INTRO LETTER ---------- */
+  #intro{display:none;min-height:100vh;padding:34px 18px 60px;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 22%, #3a2c1c 0%, #241a12 62%, #17100a 100%)}
+  #intro.show{display:flex;animation:fade .6s ease both}
+  .parchment{position:relative;max-width:640px;width:100%;margin:0 auto}
+  .paper-bg{position:absolute;inset:0;border-radius:6px;filter:url(#rough);
+    background:
+      radial-gradient(at 18% 12%, rgba(120,80,20,.16), transparent 42%),
+      radial-gradient(at 82% 88%, rgba(110,70,15,.18), transparent 46%),
+      radial-gradient(at 92% 8%, rgba(90,55,10,.13), transparent 40%),
+      radial-gradient(at 8% 90%, rgba(90,55,10,.12), transparent 40%),
+      linear-gradient(160deg,#f5ead0,#ecdcb2);
+    box-shadow:inset 0 0 90px rgba(80,50,10,.4), 0 24px 60px rgba(0,0,0,.55)}
+  .paper-content{position:relative;z-index:1;padding:52px 46px 44px;color:#43301a;
+    font-family:'Cormorant Garamond',serif}
+  .intro-eyebrow{text-align:center;font-size:12px;letter-spacing:.32em;text-transform:uppercase;
+    color:#9c7838;font-family:'Inter',sans-serif;font-weight:600;margin-bottom:12px}
+  .intro-welcome{text-align:center;font-size:clamp(26px,6.4vw,38px);font-weight:600;line-height:1.1;
+    color:#5a3d18;margin-bottom:6px}
+  .orn{text-align:center;color:#a9822f;font-size:22px;letter-spacing:.3em;margin:10px 0 26px}
+  .letter-body{font-size:19px;line-height:1.72}
+  .salutation{font-size:26px;font-weight:600;margin-bottom:2px}
+  .salutation:first-letter{font-size:2.6em;line-height:.8;float:left;margin:6px 10px -4px 0;color:#8a1f2b;
+    font-weight:700}
+  .yell{font-size:23px;font-weight:600;font-style:italic;color:#8a1f2b;margin-bottom:16px}
+  .letter-body p{margin-bottom:15px}
+  .signoff{margin-top:22px;font-style:italic;font-size:20px}
+  .signoff .name{display:block;font-size:27px;font-weight:700;font-style:normal;color:#8a1f2b;margin-top:2px}
+  .wax-row{display:flex;flex-direction:column;align-items:center;margin-top:34px}
+  .wax{width:76px;height:76px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#c0433f,#8a1f2b 70%,#6d1620);
+    display:flex;align-items:center;justify-content:center;color:#f6d9b0;font-family:'Cormorant Garamond',serif;
+    font-size:24px;font-weight:700;box-shadow:0 6px 16px rgba(60,10,10,.5), inset 0 2px 6px rgba(255,255,255,.25);
+    position:relative}
+  .wax:before{content:"";position:absolute;inset:7px;border:1px solid rgba(246,217,176,.5);border-radius:50%}
+  .enter-btn{margin-top:22px;padding:14px 30px;border-radius:8px;background:#8a1f2b;color:#f6e6cf;
+    font-family:'Cormorant Garamond',serif;font-size:19px;font-weight:600;letter-spacing:.02em;
+    box-shadow:0 8px 20px rgba(80,15,20,.4);transition:transform .12s,background .2s}
+  .enter-btn:hover{background:#71171f}
+  .enter-btn:active{transform:scale(.98)}
+  @media(max-width:560px){.paper-content{padding:40px 26px 34px}.letter-body{font-size:17px}}
+</style>
+
+<!-- ================= LOGIN ================= -->
+<div id="login">
+  <div class="letter">
+    <div class="seal">Y<span style="font-size:16px;opacity:.85">&amp;</span>M</div>
+    <h1 class="serif">Our Year</h1>
+    <div class="sub">one year of us — Yusuf &amp; Minnah</div>
+    <div class="field">
+      <label>Who are you?</label>
+      <input id="u" type="text" placeholder="type your name" autocomplete="off" autocapitalize="words">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input id="p" type="password" placeholder="our word" autocomplete="off">
+    </div>
+    <button class="primary" onclick="tryLogin()">Open the album</button>
+    <div class="err" id="loginErr"></div>
+    <div class="hint">a little place for all our memories 🤍</div>
+  </div>
+</div>
+
+<!-- SVG filter for the deckled parchment edge -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.013" numOctaves="3" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="10"/></filter>
+</svg>
+
+<!-- ================= INTRO LETTER ================= -->
+<div id="intro">
+  <div class="parchment">
+    <div class="paper-bg"></div>
+    <div class="paper-content">
+      <div class="intro-eyebrow">Welcome to your</div>
+      <div class="intro-welcome serif">Anniversary Recap</div>
+      <div class="orn">❦ ⚜ ❦</div>
+      <div class="letter-body">
+        <div class="salutation">Dear Tropicana,</div>
+        <div class="yell">1 year… 1 YEAR!!!</div>
+        <p>When I was younger, I used to think love wasn't real. I thought there was no such thing as soulmates, and that there wasn't a person out there made for me. It just didn't seem possible. I thought there were too many barriers, too much sadness, and too much unrealism in this deen to ever experience true tranquility and serenity.</p>
+        <p>Who would've known, though, that the goofy CS girl I yapped to about Fortnite and Destroy Lonely two years ago in a study room at the hub would be the one to defy every single belief I had about my capacity to love, and prove me wrong?</p>
+        <p>I am so incredibly blessed to have experienced my senior year of college with you, through everything, and I don't regret a single moment of it. I'm even more blessed that I get to move to the city I've dreamed of ever since I was a child, with the girl dreams are made of.</p>
+        <p>Lastly, inshallah, this is the year I get to make my dreams come true, including my dream of being with you for the rest of eternity.</p>
+        <p>With this, I hope you enjoy this little digital memory book. I'm so excited for the memories we've made, for the experiences we're making right now, and for the life we shall build.</p>
+        <div class="signoff">With love from your future husband (iA),<span class="name">Trapucina</span></div>
+      </div>
+      <div class="wax-row">
+        <div class="wax">Y&amp;M</div>
+        <button class="enter-btn" onclick="enterBook()">Open our memory book →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app">
+  <header class="top">
+    <div class="brand serif">Our Year</div>
+    <div class="who"><span id="whoName"></span><button onclick="syncNow(true)">refresh</button><button onclick="logout()">leave</button></div>
+  </header>
+  <main id="view"></main>
+  <nav class="tabs" id="tabs">
+    <button data-tab="home" class="active"><span class="ic">✦</span>Home</button>
+    <button data-tab="timeline"><span class="ic">❦</span>Timeline</button>
+    <button data-tab="people"><span class="ic">♡</span>People</button>
+    <button data-tab="places"><span class="ic">✈</span>Places</button>
+    <button data-tab="upload"><span class="ic">＋</span>Add</button>
+    <button data-tab="review"><span class="ic">✎</span>Review</button>
+  </nav>
+</div>
+
+<!-- ============== LIGHTBOX ============== -->
+<div id="lb">
+  <button class="close" onclick="closeLb()">×</button>
+  <div class="frame">
+    <div class="imgwrap">
+      <button class="nav prev" onclick="lbStep(-1)">‹</button>
+      <img id="lbImg" src="">
+      <button class="nav next" onclick="lbStep(1)">›</button>
+    </div>
+    <div class="info">
+      <div class="meta">
+        <div>
+          <div class="dt" id="lbDate"></div>
+          <div class="pl" id="lbPlace"></div>
+        </div>
+        <button class="fav" id="lbFav" onclick="toggleFav()">♡</button>
+      </div>
+      <div class="cmt">
+        <div id="lbComments"></div>
+        <div class="add">
+          <input id="lbInput" placeholder="leave a note…" onkeydown="if(event.key==='Enter')addComment()">
+          <button onclick="addComment()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ============== COVER PICKER ============== -->
+<div id="coverModal" class="cover-modal">
+  <div class="cover-sheet">
+    <div class="cover-head">
+      <div class="cover-title serif" id="coverTitle">Choose a cover</div>
+      <button class="cover-close" onclick="closeCoverPicker()">×</button>
+    </div>
+    <div class="cover-grid" id="coverGrid"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   ▼▼▼  PASTE YOUR TWO SUPABASE VALUES HERE  ▼▼▼
+   (Settings → API in your Supabase project dashboard)
+============================================================ */
+const SUPABASE_URL      = "https://jwgzxncypnooxhozduph.supabase.co";   // e.g. https://abcd1234.supabase.co
+const SUPABASE_ANON_KEY = "sb_publishable_UNzvsAySglI8pNB1e_wKiw_bdTuLrqB";      // the long "anon public" key
+/* ============================================================
+   ▲▲▲  nothing else below needs editing  ▲▲▲
+============================================================ */
+
+const CONFIGURED = !SUPABASE_URL.includes("YOUR_PROJECT");
+const sb = CONFIGURED ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+/* turn a database row into the shape the interface already expects */
+function rowToPhoto(r){
+  return { id:r.id, dataUrl:r.url, path:r.path, date:r.taken_at, createdAt:r.created_at,
+    gps:(r.lat!=null&&r.lng!=null)?{lat:r.lat,lng:r.lng}:null,
+    people:r.people||'unset', place:r.place||null, fav:!!r.fav, uploadedBy:r.uploaded_by };
+}
+async function updatePhoto(id,patch){ if(sb) await sb.from('photos').update(patch).eq('id',id); }
+function dataURLtoBlob(d){ const [h,b]=d.split(','); const m=h.match(/:(.*?);/)[1];
+  const bin=atob(b); const u=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return new Blob([u],{type:m}); }
+
+/* ============================================================
+   STATE
+============================================================ */
+let ME = null;             // 'Yusuf' | 'Minnah'
+let PHOTOS = [];           // loaded photo objects
+let CURRENT_TAB = 'home';
+let lbList = [], lbIdx = 0;
+
+/* ============================================================
+   LOGIN
+============================================================ */
+function tryLogin(){
+  const raw = document.getElementById('u').value.trim().toLowerCase();
+  const p = document.getElementById('p').value;
+  const err = document.getElementById('loginErr');
+  if(!raw){ err.textContent='Type your name first 🙂'; return; }
+  if(raw !== 'yusuf' && raw !== 'minnah'){ err.textContent='Hmm, I don\u2019t know that name 🤍'; return; }
+  if(p !== 'minnan'){ err.textContent='That\u2019s not our word — try again 🤍'; return; }
+  ME = raw==='yusuf' ? 'Yusuf' : 'Minnah';
+  try{ sessionStorage.setItem('oy_me',ME); }catch(e){}
+  document.getElementById('login').style.display='none';
+  document.getElementById('intro').classList.add('show');
+  document.getElementById('whoName').textContent = ME;
+  window.scrollTo(0,0);
+}
+function enterBook(){
+  document.getElementById('intro').classList.remove('show');
+  document.getElementById('app').style.display='block';
+  window.__enteredAt=Date.now();
+  boot();
+}
+function logout(){
+  // ignore stray/ghost taps that fire right after entering the book
+  if(Date.now()-(window.__enteredAt||0) < 1200) return;
+  ME=null;
+  try{ sessionStorage.removeItem('oy_me'); }catch(e){}
+  stopRealtime();
+  document.getElementById('app').style.display='none';
+  document.getElementById('intro').classList.remove('show');
+  document.getElementById('login').style.display='flex';
+  document.getElementById('p').value='';
+  document.getElementById('u').value='';
+}
+document.getElementById('p').addEventListener('keydown',e=>{if(e.key==='Enter')tryLogin();});
+document.getElementById('u').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('p').focus();});
+
+// keep you signed in through an accidental reload / pull-to-refresh
+(function(){
+  try{
+    const savedMe=sessionStorage.getItem('oy_me');
+    if(savedMe==='Yusuf'||savedMe==='Minnah'){
+      ME=savedMe;
+      document.getElementById('login').style.display='none';
+      document.getElementById('intro').classList.remove('show');
+      document.getElementById('app').style.display='block';
+      document.getElementById('whoName').textContent=ME;
+      window.__enteredAt=Date.now();
+      boot();
+    }
+  }catch(e){}
+})();
+
+/* ============================================================
+   BOOT — load photos from Supabase, then subscribe to live updates
+============================================================ */
+async function boot(){
+  if(!CONFIGURED){ showSetupNotice(); return; }
+  bindTabs();
+  document.getElementById('view').innerHTML=
+    '<div class="loading"><div class="spin"></div><div class="t">Gathering your memories…</div></div>';
+  await loadPhotos();
+  go('home');
+  startRealtime();
+}
+
+/* ---- LIVE UPDATES: new photos & notes appear instantly for everyone ---- */
+let RT_CHANNEL=null;
+function startRealtime(){
+  if(!sb || RT_CHANNEL) return;
+  RT_CHANNEL = sb.channel('ouryear')
+    .on('postgres_changes',{event:'*',schema:'public',table:'photos'},   onPhotosChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'comments'}, onCommentsChange)
+    .subscribe();
+  document.addEventListener('visibilitychange', onVis);
+}
+function stopRealtime(){
+  if(RT_CHANNEL){ sb.removeChannel(RT_CHANNEL); RT_CHANNEL=null; }
+  document.removeEventListener('visibilitychange', onVis);
+}
+function onVis(){ if(!document.hidden) syncNow(false); }
+
+async function onPhotosChange(){
+  // don't yank the view while they're viewing a photo or typing
+  const lb=document.getElementById('lb');
+  if(lb && lb.classList.contains('show')) return;
+  const ae=document.activeElement;
+  if(ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')) return;
+  if(CURRENT_TAB==='upload') return;
+  const before=PHOTOS.length;
+  await loadPhotos();
+  // Review is an editing surface — keep data fresh but never re-render mid-edit
+  if(CURRENT_TAB==='review'){
+    if(PHOTOS.length>before) toast('New photos added — tap refresh to see them');
+    return;
+  }
+  go(CURRENT_TAB);
+  if(PHOTOS.length>before) toast('New memories added ✨');
+}
+async function onCommentsChange(payload){
+  // if the open photo got a new note, refresh just its notes
+  const lb=document.getElementById('lb');
+  if(lb && lb.classList.contains('show') && lbList[lbIdx]){
+    const pid = lbList[lbIdx].id;
+    const row = payload && payload.new ? payload.new : null;
+    if(!row || row.photo_id===pid) renderComments(lbList[lbIdx]);
+  }
+}
+
+// manual refresh (header button)
+async function syncNow(showMsg){
+  const before=PHOTOS.length;
+  await loadPhotos();
+  go(CURRENT_TAB);
+  if(showMsg) toast(PHOTOS.length>before?'Updated ✨':'You\u2019re all caught up');
+}
+
+async function loadPhotos(){
+  PHOTOS = [];
+  if(!sb) return;
+  const {data,error} = await sb.from('photos').select('*');
+  if(error){ console.error(error); toast('Could not load photos'); return; }
+  PHOTOS = (data||[]).map(rowToPhoto);
+  // newest first by date, undated last
+  PHOTOS.sort((a,b)=>{
+    if(!a.date) return 1; if(!b.date) return -1;
+    return new Date(b.date)-new Date(a.date);
+  });
+  await loadCovers();
+}
+
+/* chosen cover photo per People section (synced via a settings row) */
+let COVERS={};
+async function loadCovers(){
+  if(!sb) return;
+  try{
+    const {data,error}=await sb.from('settings').select('value').eq('key','covers').maybeSingle();
+    if(error){ console.error('loadCovers',error); return; }
+    COVERS = (data&&data.value)?data.value:{};
+  }catch(e){ console.error('loadCovers',e); COVERS={}; }
+}
+async function saveCovers(){
+  if(!sb) return false;
+  try{
+    const {error}=await sb.from('settings').upsert({key:'covers',value:COVERS},{onConflict:'key'});
+    if(error){ console.error('saveCovers',error); toast('Couldn\u2019t save cover — see note below'); return false; }
+    return true;
+  }catch(e){ console.error('saveCovers',e); toast('Couldn\u2019t save cover'); return false; }
+}
+function coverFor(key,fallbackPred){
+  if(COVERS[key]){ const p=PHOTOS.find(x=>x.id===COVERS[key]); if(p) return p; }
+  return firstWithPhoto(fallbackPred);
+}
+
+/* ============================================================
+   NAV
+============================================================ */
+function bindTabs(){
+  document.querySelectorAll('#tabs button').forEach(b=>{
+    b.onclick=()=>go(b.dataset.tab);
+  });
+}
+function go(tab){
+  CURRENT_TAB=tab;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  const v=document.getElementById('view');
+  v.className='page-enter';
+  if(tab==='home') v.innerHTML=renderHome();
+  else if(tab==='timeline') v.innerHTML=renderTimeline();
+  else if(tab==='people') v.innerHTML=renderPeople();
+  else if(tab==='places') v.innerHTML=renderPlaces();
+  else if(tab==='upload'){ v.innerHTML=renderUpload(); wireUpload(); }
+  else if(tab==='review'){ v.innerHTML=renderReview(); wireReview(); }
+  window.scrollTo(0,0);
+  // re-trigger animation
+  void v.offsetWidth; v.classList.add('page-enter');
+  enhanceImages();
+}
+
+/* lazy-load + fade images in as they arrive (smoother on big albums) */
+function enhanceImages(){
+  document.querySelectorAll('#view img:not([data-enh])').forEach(img=>{
+    img.setAttribute('data-enh','1');
+    img.loading='lazy';
+    img.decoding='async';
+    if(img.complete && img.naturalWidth) img.classList.add('loaded');
+    else img.addEventListener('load',()=>img.classList.add('loaded'),{once:true});
+    img.addEventListener('error',()=>img.classList.add('loaded'),{once:true});
+  });
+}
+// safety net: auto-enhance any image inserted into the view at any time
+(function(){
+  const target=document.getElementById('view');
+  if(target && 'MutationObserver' in window){
+    new MutationObserver(()=>enhanceImages()).observe(target,{childList:true,subtree:true});
+  }
+})();
+
+/* ============================================================
+   HELPERS
+============================================================ */
+function fmtDate(iso){
+  if(!iso) return 'Undated';
+  const d=new Date(iso);
+  return d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+}
+function fmtDay(iso){
+  if(!iso) return 'Undated';
+  const d=new Date(iso);
+  return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+}
+function dayKey(iso){ if(!iso) return 'undated'; return new Date(iso).toISOString().slice(0,10); }
+function peopleCount(){return {her:PHOTOS.filter(p=>p.people==='her').length,
+  him:PHOTOS.filter(p=>p.people==='him').length, both:PHOTOS.filter(p=>p.people==='both').length,
+  friends:PHOTOS.filter(p=>p.people==='friends').length};}
+function placeList(){
+  const m={};
+  PHOTOS.forEach(p=>{ if(p.place){ (m[p.place]=m[p.place]||[]).push(p);} });
+  return m;
+}
+function firstWithPhoto(pred){ const f=PHOTOS.filter(pred).filter(p=>p.dataUrl); return f.length?f[0]:null; }
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1900);}
+
+/* ============================================================
+   HOME
+============================================================ */
+function renderHome(){
+  const n=PHOTOS.length;
+  if(n===0){
+    return `<div class="hero"><div class="eyebrow">Est. one year ago</div>
+      <div class="big serif">Our <em>Year</em></div></div>
+      ${emptyState('Add your first memory','Head to <b>Add</b> and drop in some photos. I\u2019ll sort them into days, people, and places for you.','upload')}`;
+  }
+  const places=Object.keys(placeList()).length;
+  // "days together" = span from the earliest photo taken until today
+  const dated=PHOTOS.filter(p=>p.date).map(p=>new Date(p.date).getTime());
+  const days = dated.length ? Math.floor((Date.now()-Math.min(...dated))/86400000)+1 : 0;
+  // feature a random favorite (or a random 'both' shot, else any) so Home feels alive each visit
+  const pool = PHOTOS.filter(p=>p.fav&&p.dataUrl);
+  const pool2 = pool.length?pool:PHOTOS.filter(p=>p.people==='both'&&p.dataUrl);
+  const pool3 = pool2.length?pool2:PHOTOS.filter(p=>p.dataUrl);
+  const feat = pool3.length?pool3[Math.floor(Math.random()*pool3.length)]:null;
+  return `<div class="hero">
+      <div class="eyebrow">One year of us</div>
+      <div class="big serif">Our <em>Year</em></div>
+      <div class="stats">
+        <div class="stat"><div class="n">${n}</div><div class="l">memories</div></div>
+        <div class="stat"><div class="n">${days||'—'}</div><div class="l">days together</div></div>
+        <div class="stat"><div class="n">${places||'—'}</div><div class="l">places</div></div>
+      </div>
+    </div>
+    ${feat?`<div class="feature" onclick="openLbFrom('all','${feat.id}')">
+        <img src="${feat.dataUrl}" alt="">
+        <div class="cap"><div class="t serif">${feat.fav?'A favorite of ours':'Where we\u2019ve been'}</div>
+        <div class="d">${fmtDate(feat.date)}${feat.place?' · '+feat.place:''}</div></div>
+      </div>`:''}
+    <p style="text-align:center;color:var(--rose);font-family:var(--hand);font-size:24px;margin-top:30px;transform:rotate(-1deg)">happy anniversary, Tropicana 🍊</p>`;
+}
+
+/* ============================================================
+   TIMELINE  (auto-grouped by day)
+============================================================ */
+function renderTimeline(){
+  if(!PHOTOS.length) return heading('The Timeline','Every day of us, in order.')+emptyState('Nothing here yet','Add photos and they\u2019ll line up here by date automatically.','upload');
+  // group by day
+  const groups={};
+  PHOTOS.forEach(p=>{const k=dayKey(p.date);(groups[k]=groups[k]||[]).push(p);});
+  const keys=Object.keys(groups).sort((a,b)=>{
+    if(a==='undated')return 1; if(b==='undated')return -1; return new Date(b)-new Date(a);
+  });
+  // build month-jump chips (one per month that has photos)
+  const months=[]; const seen=new Set();
+  keys.forEach(k=>{
+    if(k==='undated'){ if(!seen.has('undated')){seen.add('undated');months.push({id:'undated',label:'Undated'});} return; }
+    const d=new Date(k); const mk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    if(!seen.has(mk)){ seen.add(mk); months.push({id:mk,label:d.toLocaleDateString('en-US',{month:'short',year:'2-digit'})}); }
+  });
+  let html=heading('The Timeline','Every day of us, newest first. Tap a photo to leave a note.');
+  if(months.length>1){
+    html+=`<div class="monthbar">${months.map(m=>`<button class="monthchip" onclick="jumpToMonth('${m.id}')">${m.label}</button>`).join('')}</div>`;
+  }
+  html+='<div class="thread">';
+  let lastMonth=null;
+  keys.forEach(k=>{
+    const items=groups[k];
+    // anchor at the start of each month
+    let anchor='';
+    if(k==='undated'){ anchor=`<div id="m-undated" class="month-anchor"></div>`; }
+    else { const d=new Date(k); const mk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      if(mk!==lastMonth){ lastMonth=mk; anchor=`<div id="m-${mk}" class="month-anchor"></div>`; } }
+    const places=[...new Set(items.map(p=>p.place).filter(Boolean))];
+    html+=`${anchor}<div class="day"><div class="date serif">${items[0].date?fmtDay(items[0].date):'Undated'}</div>
+      ${places.length?`<div class="place-lab">${places.join(' · ')}</div>`:'<div class="place-lab"></div>'}
+      <div class="row">`;
+    items.forEach(p=>{ html+=miniTile(p,'timeline'); });
+    html+='</div></div>';
+  });
+  html+='</div>';
+  return html;
+}
+function jumpToMonth(id){
+  const el=document.getElementById('m-'+id);
+  if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function miniTile(p,ctx){
+  return `<div class="tile" onclick="openLbFrom('${ctx}','${p.id}')">
+    <img src="${p.dataUrl}" alt="">
+    ${p.fav?'<div class="badge">♡</div>':''}
+  </div>`;
+}
+
+/* ============================================================
+   PEOPLE
+============================================================ */
+function renderPeople(){
+  const c=peopleCount();
+  const her=coverFor('her',p=>p.people==='her');
+  const him=coverFor('him',p=>p.people==='him');
+  const both=coverFor('both',p=>p.people==='both');
+  const friends=coverFor('friends',p=>p.people==='friends');
+  const fav=coverFor('favs',p=>p.fav);
+  const favN=PHOTOS.filter(p=>p.fav).length;
+  let html=heading('The Two of Us','Just her, just you, us together, the people around us, and the ones we love most.');
+  html+='<div class="people-row">';
+  html+=pcard(her,'Minnah',"her",c.her);
+  html+=pcard(both,'Us','both',c.both);
+  html+=pcard(him,'Yusuf','him',c.him);
+  html+=pcard(friends,'Friends','friends',c.friends);
+  html+=pcard(fav,'Favorites','favs',favN);
+  html+='</div>';
+  // detailed grid of selected filter
+  html+=`<div id="peopleGrid"></div>`;
+  return html;
+}
+function pcard(photo,label,key,count){
+  if(!photo){
+    return `<div class="pcard empty">No “${label}” photos yet<br><small>tag them in Review</small></div>`;
+  }
+  return `<div class="pcard c-${key}">
+    <img src="${photo.dataUrl}" alt="" onclick="showPeople('${key}')">
+    <button class="cover-edit" onclick="event.stopPropagation();openCoverPicker('${key}','${label.replace(/'/g,"\\'")}')" title="Change cover photo">✎</button>
+    <div class="lab" onclick="showPeople('${key}')">${label}<div style="font-size:12px;opacity:.85;font-family:Inter">${count} photo${count!==1?'s':''}</div></div>
+  </div>`;
+}
+function showPeople(key){
+  const items = key==='favs' ? PHOTOS.filter(p=>p.fav) : PHOTOS.filter(p=>p.people===key);
+  const names={her:'Minnah',him:'Yusuf',both:'Us',friends:'Friends',favs:'Favorites'};
+  let html=`<div style="margin-top:8px"><div class="eyebrow">${names[key]}</div>
+    <div class="grid">`;
+  items.forEach(p=>html+=miniTile(p,'people_'+key));
+  html+='</div></div>';
+  document.getElementById('peopleGrid').innerHTML=html;
+  enhanceImages();
+  document.getElementById('peopleGrid').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ---- COVER PHOTO PICKER ---- */
+function openCoverPicker(key,label){
+  const pool = key==='favs' ? PHOTOS.filter(p=>p.fav) : PHOTOS.filter(p=>p.people===key);
+  const modal=document.getElementById('coverModal');
+  const grid=document.getElementById('coverGrid');
+  document.getElementById('coverTitle').textContent=`Choose a cover for ${label}`;
+  if(!pool.length){
+    grid.innerHTML=`<div style="grid-column:1/-1;text-align:center;color:var(--ink-soft);padding:24px">No photos in this section yet. Tag some in Review first.</div>`;
+  } else {
+    grid.innerHTML=pool.map(p=>`<div class="covopt ${COVERS[key]===p.id?'sel':''}" onclick="pickCover('${key}','${p.id}')">
+      <img src="${p.dataUrl}" alt=""></div>`).join('');
+  }
+  modal.classList.add('show');
+  enhanceImages();
+}
+function closeCoverPicker(){ document.getElementById('coverModal').classList.remove('show'); }
+async function pickCover(key,id){
+  const prev=COVERS[key];
+  COVERS[key]=id;
+  const ok=await saveCovers();
+  if(!ok){ if(prev) COVERS[key]=prev; else delete COVERS[key]; return; }
+  closeCoverPicker();
+  toast('Cover updated ✨');
+  if(CURRENT_TAB==='people') go('people');
+}
+
+/* ============================================================
+   PLACES
+============================================================ */
+function shuffle(arr){
+  const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function renderPlaces(){
+  const m=placeList();
+  const names=shuffle(Object.keys(m));   // random order each visit
+  let html=heading('The Places','Every trip and every spot, together.');
+  if(!names.length){
+    const withGps=PHOTOS.filter(p=>p.gps && !p.place).length;
+    return html+emptyState('No places named yet',
+      withGps?`I found location data on ${withGps} photo${withGps!==1?'s':''}. Go to <b>Review</b> to name them into places.`:'Add photos with location on, or name places yourself in <b>Review</b>.',
+      'review');
+  }
+  names.forEach(nm=>{
+    const items=shuffle(m[nm]).slice(0,6);   // random preview photos each visit
+    html+=`<div class="place">
+      <div class="ph">${items.map(p=>`<img src="${p.dataUrl}" onclick="openLbFrom('place_${cssId(nm)}','${p.id}')">`).join('')}</div>
+      <div class="meta"><div class="t serif">${nm}</div><div class="c">${m[nm].length} memor${m[nm].length!==1?'ies':'y'}</div></div>
+    </div>`;
+  });
+  return html;
+}
+function cssId(s){return s.replace(/[^a-z0-9]/gi,'_');}
+
+/* ============================================================
+   UPLOAD  (reads EXIF date + GPS, compresses, auto-sorts by day)
+============================================================ */
+function renderUpload(){
+  return heading('Add memories','Tap below and choose photos from your Photo Library. I\u2019ll read each photo\u2019s date and location and sort them into days and places for you. Everything you add shows up in the book right away.')+
+  `<div class="drop" id="drop">
+     <div class="ic">🕊️</div>
+     <div class="t serif">Choose photos</div>
+     <div class="d">Pick as many as you like from your camera roll</div>
+   </div>
+   <input type="file" id="file" accept="image/*" multiple style="display:none">
+   <div style="margin-top:16px">
+     <div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px">Who\u2019s in these? (you can change later)</div>
+     <div style="display:flex;gap:8px;flex-wrap:wrap">
+       <button class="chip on" data-who="unset" onclick="pickWho(this,'unset')">Let me decide later</button>
+       <button class="chip" data-who="her" onclick="pickWho(this,'her')">Just Minnah</button>
+       <button class="chip" data-who="him" onclick="pickWho(this,'him')">Just Yusuf</button>
+       <button class="chip" data-who="both" onclick="pickWho(this,'both')">Both of us</button>
+       <button class="chip" data-who="friends" onclick="pickWho(this,'friends')">Friends / group</button>
+     </div>
+   </div>
+   <div class="prog" id="prog" style="display:none">
+     <div id="progText">Reading photos…</div>
+     <div class="bar"><span id="progBar"></span></div>
+   </div>
+   <p style="margin-top:20px;font-size:12px;color:var(--ink-soft);line-height:1.5">
+     Tip: on iPhone, turning your camera on to <b>“Most Compatible”</b> (Settings › Camera › Formats) keeps each photo\u2019s date &amp; location so they sort themselves perfectly.</p>`;
+}
+let uploadWho='unset';
+function pickWho(el,w){uploadWho=w;document.querySelectorAll('[data-who]').forEach(b=>b.classList.toggle('on',b===el));}
+function wireUpload(){
+  const drop=document.getElementById('drop'), file=document.getElementById('file');
+  drop.onclick=()=>file.click();
+  file.onchange=e=>handleFiles([...e.target.files]);
+  ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
+  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
+  drop.addEventListener('drop',e=>{handleFiles([...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')));});
+}
+async function handleFiles(files){
+  if(!files.length)return;
+  const prog=document.getElementById('prog'),bar=document.getElementById('progBar'),txt=document.getElementById('progText');
+  prog.style.display='block';
+  let done=0, failed=0;
+  for(const f of files){
+    txt.textContent=`Adding ${done+1} of ${files.length}…`;
+    try{ await addOnePhoto(f); }catch(e){ console.error(e); failed++; }
+    done++; bar.style.width=Math.round(done/files.length*100)+'%';
+  }
+  await loadPhotos();
+  txt.textContent=`Added ${done-failed} photo${(done-failed)!==1?'s':''} 🤍`+(failed?` (${failed} couldn\u2019t upload)`:'');
+  toast('Added '+(done-failed)+' memor'+((done-failed)!==1?'ies':'y'));
+  setTimeout(()=>{go('timeline');},700);
+}
+function addOnePhoto(file){
+  return new Promise((resolve,reject)=>{
+    EXIF.getData(file,function(){
+      let date=null,gps=null;
+      const dt=EXIF.getTag(this,'DateTimeOriginal')||EXIF.getTag(this,'DateTime');
+      if(dt){ const m=dt.match(/(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+        if(m){ date=new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]).toISOString(); } }
+      const la=EXIF.getTag(this,'GPSLatitude'),lo=EXIF.getTag(this,'GPSLongitude');
+      if(la&&lo){ const laR=EXIF.getTag(this,'GPSLatitudeRef')||'N',loR=EXIF.getTag(this,'GPSLongitudeRef')||'E';
+        let lat=la[0]+la[1]/60+la[2]/3600, lng=lo[0]+lo[1]/60+lo[2]/3600;
+        if(laR==='S')lat=-lat; if(loR==='W')lng=-lng; gps={lat:+lat.toFixed(5),lng:+lng.toFixed(5)}; }
+      if(!date && file.lastModified) date=new Date(file.lastModified).toISOString();
+      compress(file).then(async dataUrl=>{
+        try{
+          const blob=dataURLtoBlob(dataUrl);
+          const path=`${Date.now()}_${Math.random().toString(36).slice(2,8)}.jpg`;
+          const up=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',upsert:false});
+          if(up.error) throw up.error;
+          const {data:{publicUrl}}=sb.storage.from('photos').getPublicUrl(path);
+          const row={url:publicUrl,path,taken_at:date,
+            lat:gps?gps.lat:null,lng:gps?gps.lng:null,
+            people:uploadWho,place:autoPlaceFromGps(gps),fav:false,uploaded_by:ME};
+          const ins=await sb.from('photos').insert(row);
+          if(ins.error) throw ins.error;
+          resolve();
+        }catch(e){ reject(e); }
+      }).catch(reject);
+    });
+  });
+}
+// reuse an existing place name if this photo was taken near a named one
+function autoPlaceFromGps(gps){
+  if(!gps) return null;
+  for(const p of PHOTOS){
+    if(p.gps && p.place){
+      const d=Math.hypot(p.gps.lat-gps.lat,p.gps.lng-gps.lng);
+      if(d<0.02) return p.place;
+    }
+  }
+  return null;
+}
+function compress(file){
+  return new Promise((resolve,reject)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    const timer=setTimeout(()=>{URL.revokeObjectURL(url);reject(new Error('decode timeout'));},15000);
+    img.onload=()=>{
+      clearTimeout(timer);
+      const max=1100; let{width:w,height:h}=img;
+      if(!w||!h){URL.revokeObjectURL(url);return reject(new Error('empty image'));}
+      if(w>h&&w>max){h=h*max/w;w=max;} else if(h>max){w=w*max/h;h=max;}
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      URL.revokeObjectURL(url);
+      try{ resolve(c.toDataURL('image/jpeg',0.72)); }
+      catch(err){ reject(err); }
+    };
+    img.onerror=()=>{clearTimeout(timer);URL.revokeObjectURL(url);reject(new Error('could not read image'));};
+    img.src=url;
+  });
+}
+
+/* ============================================================
+   REVIEW  (retag people, name/assign places, delete, favorite)
+============================================================ */
+function renderReview(){
+  if(!PHOTOS.length) return heading('Review &amp; sort','')+emptyState('Nothing to review yet','Add some photos first.','upload');
+  const knownPlaces=[...new Set(PHOTOS.map(p=>p.place).filter(Boolean))];
+  let html=heading('Review &amp; sort','Fix who\u2019s in a photo, name the place, set the date, favorite it, or remove it. Use the tools below to sort or tag many photos at once.');
+  // toolbar
+  html+=`<div class="rev-tools">
+    <select class="toolsel" id="revSort" onchange="setRevSort(this.value)">
+      <option value="added_desc">Recently added</option>
+      <option value="added_asc">Oldest added</option>
+      <option value="date_desc">Newest taken</option>
+      <option value="date_asc">Oldest taken</option>
+      <option value="undated">Undated only</option>
+      <option value="located">No place yet</option>
+      <option value="untagged">Not tagged (people)</option>
+      <option value="fav">Favorites</option>
+    </select>
+    <button class="toolbtn" id="selBtn" onclick="toggleSelectMode()">☑︎ Select multiple</button>
+    <input type="search" class="revsearch" id="revSearch" placeholder="🔍 search a place…"
+      value="${REV_SEARCH.replace(/"/g,'&quot;')}" oninput="setRevSearch(this.value)">
+  </div>`;
+  // bulk bar
+  html+=`<div class="bulkbar" id="bulkbar">
+    <div class="row1"><span class="cnt" id="bulkCnt">0 selected</span>
+      <span class="selall" onclick="selectAll()">Select all / none</span></div>
+    <div class="line">
+      <button class="chip" onclick="bulkPeople('her')">Minnah</button>
+      <button class="chip" onclick="bulkPeople('him')">Yusuf</button>
+      <button class="chip" onclick="bulkPeople('both')">Us</button>
+      <button class="chip" onclick="bulkPeople('friends')">Friends</button>
+    </div>
+    <div class="line">
+      <input list="placeOpts" id="bulkPlaceInput" placeholder="place name for selected">
+      <button class="applyp" onclick="bulkPlace()">Set place</button>
+    </div>
+    <div class="line">
+      <input type="date" id="bulkDateInput" style="flex:1">
+      <button class="applyp" onclick="bulkDate()">Set date</button>
+    </div>`;
+  html+=`<datalist id="placeOpts">${knownPlaces.map(p=>`<option value="${p}">`).join('')}</datalist>`;
+  html+=`<div id="revRows">${reviewRowsHtml(reviewList())}</div>`;
+  return html;
+}
+function reviewRowsHtml(rows){
+  if(!rows.length){ return `<div class="empty-state" style="padding:30px 20px"><div class="t serif">Nothing matches</div><div class="d">Try a different filter or search.</div></div>`; }
+  let html='';
+  rows.forEach(p=>{
+    const gpsFlag = p.gps && !p.place;
+    const picked = SELECTED.has(p.id);
+    html+=`<div class="rev ${picked?'picked':''}" data-id="${p.id}">
+      <input type="checkbox" class="rev-check" ${picked?'checked':''} onchange="toggleSelect('${p.id}',this)">
+      <img src="${p.dataUrl}" onclick="openLbFrom('all','${p.id}')">
+      <div class="ctrl">
+        <div class="line">
+          ${whoChip(p,'her','Minnah')}${whoChip(p,'him','Yusuf')}${whoChip(p,'both','Us')}${whoChip(p,'friends','Friends')}
+          <button class="chip ${p.fav?'on':''}" onclick="revFav('${p.id}',this)">♡ fav</button>
+        </div>
+        <div class="line">
+          <input list="placeOpts" placeholder="${gpsFlag?'📍 has location — name this place':'place name'}"
+            value="${p.place?p.place.replace(/"/g,'&quot;'):''}" onchange="revPlace('${p.id}',this.value)">
+          <input type="date" class="datefix" value="${p.date?p.date.slice(0,10):''}" onchange="revDate('${p.id}',this.value)" title="Date this was taken">
+        </div>
+        <div class="line"><small>${fmtDate(p.date)}${p.gps?' · 📍 located':''} · added by ${p.uploadedBy||'—'}</small>
+          <button class="del" onclick="revDelete('${p.id}')">remove</button></div>
+      </div>
+    </div>`;
+  });
+  return html;
+}
+function renderReviewRows(rows){
+  const c=document.getElementById('revRows');
+  if(c) c.innerHTML=reviewRowsHtml(rows);
+}
+
+/* ---- REVIEW SORT / FILTER ---- */
+let REV_SORT='added_desc';
+let REV_SEARCH='';
+function setRevSort(v){ REV_SORT=v; go('review'); }
+function setRevSearch(v){
+  REV_SEARCH=v;
+  // update just the list, and keep focus in the search box (don't full re-render)
+  const rows=reviewList();
+  renderReviewRows(rows);
+}
+function reviewList(){
+  let list=PHOTOS.slice();
+  const ca=p=>new Date(p.createdAt||p.date||0);
+  const ta=p=>new Date(p.date||0);
+  switch(REV_SORT){
+    case 'added_desc': list.sort((a,b)=>ca(b)-ca(a)); break;
+    case 'added_asc':  list.sort((a,b)=>ca(a)-ca(b)); break;
+    case 'date_desc':  list.sort((a,b)=>ta(b)-ta(a)); break;
+    case 'date_asc':   list.sort((a,b)=>ta(a)-ta(b)); break;
+    case 'undated':    list=list.filter(p=>!p.date); break;
+    case 'located':    list=list.filter(p=>!p.place); break;
+    case 'untagged':   list=list.filter(p=>!p.people||p.people==='unset'); break;
+    case 'fav':        list=list.filter(p=>p.fav); break;
+  }
+  const q=REV_SEARCH.trim().toLowerCase();
+  if(q) list=list.filter(p=>(p.place||'').toLowerCase().includes(q));
+  return list;
+}
+function wireReview(){
+  const sortSel=document.getElementById('revSort');
+  if(sortSel) sortSel.value=REV_SORT;
+  if(SELECT_MODE){
+    document.getElementById('view').classList.add('selecting');
+    document.getElementById('bulkbar').classList.add('show');
+    document.getElementById('selBtn').classList.add('active');
+    updateBulkCount();
+  }
+}
+
+/* ---- SELECT-MULTIPLE ---- */
+let SELECT_MODE=false;
+let SELECTED=new Set();
+function toggleSelectMode(){
+  SELECT_MODE=!SELECT_MODE;
+  if(!SELECT_MODE) SELECTED.clear();
+  go('review');
+}
+function toggleSelect(id,el){
+  if(el.checked) SELECTED.add(id); else SELECTED.delete(id);
+  el.closest('.rev').classList.toggle('picked',el.checked);
+  updateBulkCount();
+}
+function selectAll(){
+  if(SELECTED.size===PHOTOS.length) SELECTED.clear();
+  else PHOTOS.forEach(p=>SELECTED.add(p.id));
+  go('review');
+}
+function updateBulkCount(){
+  const el=document.getElementById('bulkCnt');
+  if(el) el.textContent=`${SELECTED.size} selected`;
+}
+async function bulkPeople(key){
+  if(!SELECTED.size){ toast('Select some photos first'); return; }
+  const ids=[...SELECTED];
+  for(const id of ids){ const p=PHOTOS.find(x=>x.id===id); if(p){ p.people=key; await updatePhoto(id,{people:key}); } }
+  toast(`Tagged ${ids.length} as ${({her:'Minnah',him:'Yusuf',both:'Us',friends:'Friends'})[key]}`);
+  go('review');
+}
+async function bulkPlace(){
+  if(!SELECTED.size){ toast('Select some photos first'); return; }
+  const val=document.getElementById('bulkPlaceInput').value.trim();
+  if(!val){ toast('Type a place name first'); return; }
+  const ids=[...SELECTED];
+  for(const id of ids){ const p=PHOTOS.find(x=>x.id===id); if(p){ p.place=val; await updatePhoto(id,{place:val}); } }
+  toast(`Set ${ids.length} photo${ids.length!==1?'s':''} to “${val}”`);
+  go('review');
+}
+async function bulkDate(){
+  if(!SELECTED.size){ toast('Select some photos first'); return; }
+  const val=document.getElementById('bulkDateInput').value;
+  if(!val){ toast('Pick a date first'); return; }
+  const ids=[...SELECTED];
+  const iso=new Date(val+'T12:00:00').toISOString();
+  for(const id of ids){ const p=PHOTOS.find(x=>x.id===id); if(p){ p.date=iso; await updatePhoto(id,{taken_at:iso}); } }
+  toast(`Dated ${ids.length} photo${ids.length!==1?'s':''}`);
+  await loadPhotos();
+  go('review');
+}
+
+function whoChip(p,key,label){return `<button class="chip ${p.people===key?'on':''}" onclick="revWho('${p.id}','${key}',this)">${label}</button>`;}
+async function revWho(id,key,el){
+  const p=PHOTOS.find(x=>x.id===id); if(!p)return;
+  p.people=(p.people===key?'unset':key);
+  el.parentElement.querySelectorAll('.chip').forEach(c=>{if(c!==el&&['Minnah','Yusuf','Us','Friends'].includes(c.textContent))c.classList.remove('on');});
+  el.classList.toggle('on',p.people===key);
+  await updatePhoto(id,{people:p.people});
+}
+async function revPlace(id,val){
+  const p=PHOTOS.find(x=>x.id===id); if(!p)return;
+  p.place=val.trim()||null; await updatePhoto(id,{place:p.place}); toast('Place saved');
+}
+async function revDate(id,val){
+  const p=PHOTOS.find(x=>x.id===id); if(!p)return;
+  if(val){
+    // keep the time-of-day if we had one, just change the calendar day
+    const old=p.date?new Date(p.date):null;
+    const d=new Date(val+'T'+(old?old.toTimeString().slice(0,8):'12:00:00'));
+    p.date=d.toISOString();
+  } else { p.date=null; }
+  await updatePhoto(id,{taken_at:p.date});
+  toast('Date updated');
+  await loadPhotos();   // re-sort so it lands in the right spot
+  go('review');
+}
+async function revFav(id,el){
+  const p=PHOTOS.find(x=>x.id===id); if(!p)return;
+  p.fav=!p.fav; el.classList.toggle('on',p.fav); await updatePhoto(id,{fav:p.fav});
+}
+async function revDelete(id){
+  if(!confirm('Remove this photo from the album?'))return;
+  const i=PHOTOS.findIndex(x=>x.id===id); if(i<0)return;
+  const p=PHOTOS[i];
+  try{
+    if(p.path) await sb.storage.from('photos').remove([p.path]);
+    await sb.from('photos').delete().eq('id',id);   // comments cascade-delete
+  }catch(e){ console.error(e); }
+  PHOTOS.splice(i,1);
+  go('review');
+}
+
+/* ============================================================
+   LIGHTBOX + COMMENTS
+============================================================ */
+function listFor(ctx){
+  if(ctx==='all'||ctx==='home') return PHOTOS.filter(p=>p.dataUrl);
+  if(ctx==='timeline') return PHOTOS;
+  if(ctx==='people_favs') return PHOTOS.filter(p=>p.fav);
+  if(ctx.startsWith('people_')){const k=ctx.split('_')[1];return PHOTOS.filter(p=>p.people===k);}
+  if(ctx.startsWith('place_')){const id=ctx.slice(6);return PHOTOS.filter(p=>p.place&&cssId(p.place)===id);}
+  return PHOTOS;
+}
+function openLbFrom(ctx,id){
+  lbList=listFor(ctx);
+  lbIdx=Math.max(0,lbList.findIndex(p=>p.id===id));
+  document.getElementById('lb').classList.add('show');
+  renderLb();
+}
+async function renderLb(){
+  const p=lbList[lbIdx]; if(!p)return;
+  document.getElementById('lbImg').src=p.dataUrl;
+  document.getElementById('lbDate').textContent=fmtDate(p.date);
+  document.getElementById('lbPlace').textContent=[p.place, p.people&&p.people!=='unset'?({her:'Minnah',him:'Yusuf',both:'Us',friends:'Friends'})[p.people]:''].filter(Boolean).join(' · ');
+  document.getElementById('lbFav').textContent=p.fav?'♥':'♡';
+  await renderComments(p);
+}
+function lbStep(d){ lbIdx=(lbIdx+d+lbList.length)%lbList.length; renderLb(); }
+function closeLb(){document.getElementById('lb').classList.remove('show');}
+async function toggleFav(){const p=lbList[lbIdx];p.fav=!p.fav;await updatePhoto(p.id,{fav:p.fav});
+  document.getElementById('lbFav').textContent=p.fav?'♥':'♡';}
+async function renderComments(p){
+  const box=document.getElementById('lbComments');
+  let list=[];
+  if(sb){ const {data}=await sb.from('comments').select('*').eq('photo_id',p.id).order('created_at',{ascending:true});
+    list=data||[]; }
+  if(!list.length){ box.innerHTML='<div class="none-yet">No notes yet — be the first 🤍</div>'; return; }
+  box.innerHTML=list.map(c=>`<div class="one">
+    <div class="a ${c.author==='Minnah'?'her':''}">${escapeHtml(c.author||'')}</div>
+    <div class="tx">${escapeHtml(c.text||'')}</div>
+    <div class="ti">${new Date(c.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</div>
+  </div>`).join('');
+}
+async function addComment(){
+  const inp=document.getElementById('lbInput');const text=inp.value.trim();if(!text)return;
+  const p=lbList[lbIdx];
+  inp.value='';
+  if(sb){ const {error}=await sb.from('comments').insert({photo_id:p.id,author:ME,text});
+    if(error){ console.error(error); toast('Could not add note'); return; } }
+  renderComments(p);toast('Note added');
+}
+function escapeHtml(s){return s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
+
+function showSetupNotice(){
+  const v=document.getElementById('view');
+  v.innerHTML=heading('Almost ready','This live version needs to be connected to your free backend before it works.')+
+   `<div style="background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:var(--shadow);line-height:1.6;font-size:14px">
+      <p>Open this file in a text editor and paste your two Supabase values near the top, where it says
+      <code style="background:var(--blush);padding:1px 5px;border-radius:5px">PASTE YOUR TWO SUPABASE VALUES HERE</code>.</p>
+      <p style="margin-top:10px">The full step-by-step guide came alongside this file (<b>SETUP_GUIDE</b>). It takes about 15 minutes and is completely free.</p>
+    </div>`;
+  document.getElementById('tabs').style.display='none';
+}
+
+/* ============================================================
+   SMALL UI HELPERS
+============================================================ */
+function heading(t,s){return `<div class="eyebrow">Our Year</div><div class="h-title serif">${t}</div>${s?`<div class="h-sub">${s}</div>`:''}`;}
+function emptyState(t,d,tab){return `<div class="empty-state"><div class="ic">✶</div>
+  <div class="t serif">${t}</div><div class="d">${d}</div>
+  ${tab?`<div class="ghost" onclick="go('${tab}')">Go to ${tab.charAt(0).toUpperCase()+tab.slice(1)}</div>`:''}</div>`;}
+
+// keyboard nav for lightbox
+document.addEventListener('keydown',e=>{
+  if(!document.getElementById('lb').classList.contains('show'))return;
+  if(e.key==='Escape')closeLb();
+  if(e.key==='ArrowLeft')lbStep(-1);
+  if(e.key==='ArrowRight')lbStep(1);
+});
+
+// swipe nav for lightbox (mobile)
+(function(){
+  const lb=document.getElementById('lb'); let x0=null,y0=null;
+  const wrap=lb.querySelector('.imgwrap');
+  wrap.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;},{passive:true});
+  wrap.addEventListener('touchend',e=>{
+    if(x0===null)return;
+    const dx=e.changedTouches[0].clientX-x0, dy=e.changedTouches[0].clientY-y0;
+    if(Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)) lbStep(dx<0?1:-1);
+    x0=y0=null;
+  },{passive:true});
+})();
+
+// tap the dark backdrop to close the lightbox
+document.getElementById('lb').addEventListener('click',e=>{
+  if(e.target.id==='lb') closeLb();
+});
+</script>
